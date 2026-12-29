@@ -7,7 +7,7 @@ export type SpiderPlace = 'tela' | 'terminal'
 export type SpiderForm = 'aranha' | 'aranha3d' | 'aranha3d-2' | 'mascote' | 'mascote3d' | 'r2d2'
 
 /** What the session runs inside, which decides how to find its pane on screen: herdr is the app, herdr-tui the terminal one. */
-export type SpiderHost = 'tmux' | 'herdr' | 'herdr-tui' | 'wsl'
+export type SpiderHost = 'tmux' | 'herdr' | 'herdr-tui' | 'vscode' | 'wsl'
 
 /** The spider's legs, one pose per animation frame. */
 export type SpiderPose = 'walkA' | 'walkB' | 'stand' | 'waveUp' | 'waveDown' | 'sleep'
@@ -35,6 +35,8 @@ export type SessionReport = {
   host?: SpiderHost
   /** The pane's text area in screen pixels, when the host says where it is (herdr). */
   screen?: { left: number; top: number; width: number; height: number }
+  /** VS Code: the session's folder, which the title of its VS Code window carries, to tell its window from others. */
+  windowTitle?: string
   /** Its tab's label in screen pixels, while the tab is not the one on screen (herdr). */
   tabSpot?: { x: number; y: number }
   /** The same, in cells of the terminal window, while the tab is not the one on screen (herdr TUI). */
@@ -74,6 +76,6 @@ export type Scene = {
 
 declare module 'claude-code' {
   interface PluginState {
-    spider: { isOn: boolean; place: SpiderPlace; form: SpiderForm; scene: Scene; instanceId: string }
+    spider: { isOn: boolean; place: SpiderPlace; form: SpiderForm; multi: boolean; scene: Scene; instanceId: string }
   }
 }

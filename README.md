@@ -1,5 +1,6 @@
 # claude-spider-mod
 
+[![CI](https://github.com/alessandrodesouza/claude-spider-mod/actions/workflows/ci.yml/badge.svg)](https://github.com/alessandrodesouza/claude-spider-mod/actions/workflows/ci.yml)
 [![Licença: Unlicense](https://img.shields.io/badge/licen%C3%A7a-Unlicense-blue.svg)](LICENSE)
 ![Plataforma: Windows + WSL 2](https://img.shields.io/badge/plataforma-Windows%20%2B%20WSL%202-0078D6.svg)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-mod-D97757.svg)
@@ -107,10 +108,11 @@ A figura "solta no monitor" (o modo padrão, `tela`) é uma janela WPF do Window
 | **tmux** no WSL (Windows Terminal) | ✅ Funciona | ✅ Funciona | Vai até o painel de cada sessão. Também lida com tmux aninhado (uma sessão tmux dentro de um painel de outra). |
 | **herdr TUI** (`herdr`, multiplexador no terminal) | ✅ Funciona | ✅ Funciona | Testado com o herdr 0.9.5. Sessões em outra aba: vai até o nome da aba. Em outro workspace: vai até o nome do workspace na barra lateral. |
 | **herdr app** (janela WSLg "Herdr") | ✅ Funciona | ✅ Funciona | Lê o layout do app e a árvore de painéis para achar cada sessão na tela. Se a aba está escondida, vai até o rótulo dela. |
+| **Terminal integrado do VS Code** (VS Code no Windows, com WSL remoto) | ✅ Funciona | ✅ Funciona | Testado com o VS Code 1.146. A figura anda dentro do painel do terminal, que o overlay acha pela acessibilidade do Windows (UI Automation). Com várias janelas do VS Code, escolhe a que tem a pasta da sessão no título. Com o terminal dividido, usa o maior. Se o painel está fechado, a figura fica livre na tela. Um tmux dentro do terminal do VS Code ainda não é suportado no modo `tela`: o overlay procura o tmux numa janela do Windows Terminal. |
 | Linux nativo ou macOS | ❌ Não funciona | ⚠️ Não testado | O modo `tela` depende do `powershell.exe` do Windows. O modo `terminal` deve funcionar, mas não foi testado fora do WSL. |
 | Windows sem WSL (Claude Code nativo) | ❌ Não suportado | ⚠️ Não testado | O mod lê o estado pelo caminho `\\wsl.localhost` e chama o PowerShell pelo `/mnt/c`. |
 
-A ordem de detecção, em cada sessão, é: tmux → herdr TUI → herdr app → WSL puro.
+A ordem de detecção, em cada sessão, é: tmux → herdr TUI → herdr app → VS Code (`TERM_PROGRAM=vscode`) → WSL puro.
 
 Detalhes:
 
@@ -167,7 +169,7 @@ Tudo pelo comando `/spider`, em qualquer sessão. A escolha vale para todas as s
 
 1. **Em cada sessão**, `hooks/register.tsx` escuta os eventos do Claude Code: início e fim de turno, ferramentas que pedem a sua resposta, agentes e tarefas em segundo plano, falhas.
    - Com eles, `hooks/brain.ts` decide o estado da sessão.
-   - A sessão descobre onde está na tela: no tmux, com `tmux display-message`; no herdr TUI, com `herdr api snapshot`; no herdr app, pelo layout e pela árvore de abas.
+   - A sessão descobre onde está na tela: no tmux, com `tmux display-message`; no herdr TUI, com `herdr api snapshot`; no herdr app, pelo layout e pela árvore de abas; no VS Code, ela só avisa as colunas e a pasta, e o overlay acha o painel do terminal na janela do VS Code.
    - O estado e a posição vão para um relatório em `~/.claude/spider/sessions/<sessão>.json`, renovado a cada segundo.
 2. **A escolha do `/spider`** vai para `~/.claude/spider/switch.json`, que todas as sessões leem.
 3. **No Windows**, `overlay/spider-overlay.ps1` lê esses arquivos pelo caminho `\\wsl.localhost\<distro>\...` e move a figura. Ele grava a própria pulsação e a posição da janela do herdr em `overlay.json`. Se a pulsação para, uma das sessões abre o overlay de novo.
@@ -195,10 +197,13 @@ overlay/
   mascot3d.cs                mascote 3D
   r2d2.cs                    R2-D2, sabre de luz e voz
   orbweb.cs                  teia na tela inteira
+  vscode.cs                  onde fica o terminal integrado do VS Code
   starship.cs                Destróier Estelar
   starwars.cs, starwars2.cs  as outras 23 cenas de Star Wars
 types/index.d.ts             tipos compartilhados
 tests/spider.test.ts         testes da lógica (brain e sprite)
+tests/overlay-check.ps1      checagem do overlay: sintaxe, compilação do C# e montagem das cenas
+.github/workflows/ci.yml     CI: roda as duas checagens em cada pull request
 ```
 
 ## Configuração
@@ -207,7 +212,7 @@ O comportamento fino fica em constantes no começo de cada parte de `overlay/spi
 
 | Constante | Padrão | Para quê |
 |---|---|---|
-| `$INPUT_ROWS` | 9 | Linhas no pé de cada painel onde a figura não para |
+| `$INPUT_ROWS` | 7 | Linhas no pé de cada painel onde a figura não para (no VS Code, mais as linhas que a própria figura ocupa) |
 | `$BIG_WEB_EVERY_MS`, `$BIG_WEB_SPREAD_MS` | 8 min + até 12 min | Intervalo da teia ou cena na tela inteira |
 | `$SHIP_OPACITY` | 0.18 | Transparência das cenas de Star Wars |
 | `$SABER_OPACITY` | 0.32 | Transparência do sabre de luz |
@@ -217,7 +222,16 @@ Depois de mudar o overlay, basta encerrar o processo `powershell.exe` dele. Uma 
 
 ## Desenvolvimento
 
-- **Testes** (lógica do `brain.ts` e do `sprite.ts`): rode pelo executor de testes de mods do Claude Code, que usa `claude-code/testing`.
+- **Testes do mod** (lógica do `brain.ts` e do `sprite.ts`), com o Claude Code instalado:
+  ```bash
+  claude plugin validate .
+  claude plugin test .
+  ```
+- **Checagem do overlay**, no Windows (ou no WSL, pelo `powershell.exe`): confere a sintaxe do script, compila cada arquivo C# e monta todas as cenas.
+  ```bash
+  powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/overlay-check.ps1
+  ```
+- **CI**: o GitHub Actions roda as duas coisas em cada pull request e em cada push na `main` (`.github/workflows/ci.yml`). As checagens não substituem olhar a tela: o lugar da figura só se confere com o overlay rodando.
 - **Log do overlay**: `%TEMP%\claude-spider-overlay.log`, no Windows. Erros de compilação das partes em C# aparecem ali, e a forma volta para a mais simples.
 - **C#**: as classes compilam com o compilador do .NET Framework que vem com o PowerShell 5.1, então valem as regras do C# 5. Não use interpolação de strings, membros com `=>` nem `out var`.
 
@@ -232,7 +246,7 @@ Depois de mudar o overlay, basta encerrar o processo `powershell.exe` dele. Uma 
 Contribuições são bem-vindas. Abra uma issue para relatar um problema ou sugerir uma ideia, ou mande um pull request:
 
 1. Faça um fork e crie uma branch para a sua mudança.
-2. Teste num ambiente real: o overlay só pode ser verificado olhando a tela. Diga no pull request em qual ambiente testou (tmux, herdr, WSL puro).
+2. Teste num ambiente real: o overlay só pode ser verificado olhando a tela. Diga no pull request em qual ambiente testou (tmux, herdr, VS Code, WSL puro).
 3. Mantenha o estilo do código: comentários que explicam o porquê, constantes nomeadas no topo de cada parte e C# 5 nas classes do overlay.
 
 ## Licença
