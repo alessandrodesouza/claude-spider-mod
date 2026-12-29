@@ -1,0 +1,6 @@
+{
+  "name": "spider",
+  "version": "0.1.0",
+  "description": "Aranha-chip que passeia pelas sessões do Claude no tmux e muda de cor conforme seus agentes: rodando, esperando você ou prontos. Liga e desliga com /spider.",
+  "types": "./types/index.d.ts"
+}
