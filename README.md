@@ -6,19 +6,18 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-hooks-3178C6.svg)
 ![PowerShell + WPF](https://img.shields.io/badge/PowerShell%20%2B%20WPF-overlay-5391FE.svg)
 
-Um mod para o [Claude Code](https://claude.com/claude-code) que coloca uma figura andando pela tela — uma aranha, o mascote do Claude ou um R2-D2 em 3D — e que mostra, pela cor e pelo lugar onde ela está, o que as suas sessões do Claude estão fazendo: processando, esperando você, prontas ou com falha.
+Um mod para o [Claude Code](https://claude.com/claude-code) que coloca um personagem andando pela tela e que mostra, pela cor e pelo lugar onde ele está, o que as suas sessões do Claude estão fazendo: processando, esperando você, prontas ou com falha. São seis personagens, em três famílias: aranhas (a aranha-chip, a aranha 3D e a tarântula 3D), o mascote do Claude (em pixel art e em 3D) e o R2-D2.
 
 Com várias sessões abertas em painéis (tmux, herdr), a figura vai até a sessão que acabou de começar a trabalhar ou que está esperando uma resposta sua. Assim dá para acompanhar tudo sem ficar trocando de aba.
 
-![Algumas das cenas de Star Wars que passam pela tela com o R2-D2](docs/cenas.png)
-
-<sub>Algumas das 24 cenas, renderizadas sem a transparência. Na tela elas passam quase invisíveis, por cima do que você está lendo.</sub>
+![Os seis personagens: aranha-chip, aranha 3D, tarântula 3D, mascote, mascote 3D e R2-D2](docs/personagens.png)
 
 > Projeto pessoal e sem fins lucrativos, feito por fã. Não tem nenhuma ligação com a Lucasfilm ou a Disney; Star Wars, R2-D2 e os demais nomes e personagens são marcas dos seus donos.
 
 ## Sumário
 
 - [Funcionalidades](#funcionalidades)
+- [Personagens](#personagens)
 - [Ambientes suportados](#ambientes-suportados)
 - [Requisitos](#requisitos)
 - [Instalação](#instalação)
@@ -48,21 +47,55 @@ Com várias sessões abertas em painéis (tmux, herdr), a figura vai até a sess
 - **Some com o mouse**: passe o mouse por cima e todas as figuras somem até o mouse andar de novo. A janela não pega cliques nem foco.
 - **Modo "uma por sessão"** (`/spider multi`): além da figura de sempre, aparece uma figura extra para cada outra sessão rodando, presa só àquela sessão; ela some quando a sessão termina. Contando as figuras, você sabe quantas sessões estão trabalhando.
 - **Uso da conta**: de vez em quando a figura mostra quanto da janela de 5 horas e da semana você já usou, com um bip baixo quando o uso está alto.
-- **Formas**:
+- **Personagens à escolha**: seis, cada um com o seu jeito de andar e os seus efeitos (veja [Personagens](#personagens)). Em todos, o brilho em volta e os olhos ou luzes levam a cor do estado.
 
-  | Forma | Descrição |
-  |---|---|
-  | `aranha` | Uma aranha-chip (um chip DIP com oito patas) |
-  | `aranha3d` | Uma aranha 3D realista (viúva-negra) |
-  | `aranha3d-2` | Uma tarântula 3D peluda |
-  | `mascote` | O mascote do Claude Code em pixel art |
-  | `mascote3d` | O mascote em 3D, que às vezes tropeça e cai |
-  | `r2d2` | O R2-D2 em 3D, com cúpula que gira, luzes que piscam e bipes baixinhos (mudos das 20h às 9h) |
+## Personagens
 
-- **Efeitos**:
-  - Quando uma sessão começa a processar, as aranhas lançam um fio de seda até ela, o mascote dispara uma rajada de bits e o R2-D2 acende um sabre de luz semitransparente.
-  - De tempos em tempos, as aranhas tecem uma teia na tela inteira, que sai delas e é recolhida de volta.
-  - Com o R2-D2, no lugar da teia passa uma de 24 cenas de Star Wars, quase transparente, sorteada a cada vez, com posição e trajeto também sorteados. Entre elas estão o Destróier Estelar, a tropa de stormtroopers marchando, o X-wing perseguido por caças TIE, a Estrela da Morte, os AT-ATs, o salto para o hiperespaço, a Millennium Falcon, o duelo de sabres, o capacete do Vader, o BB-8, o letreiro de abertura (com textos de paródia) e o holograma.
+Troque de personagem com `/spider <nome>`. A escolha vale para todas as sessões.
+
+### Aranhas
+
+Ao ver uma sessão começar a processar, as aranhas lançam um fio de seda até o painel dela. O fio bate e se abre num respingo de teia, e elas vão atrás soltando o fio de segurança. De tempos em tempos (a cada 8 a 20 minutos), tecem uma **teia na tela inteira**: ela sai da aranha em pouco mais de um segundo, fica 2 segundos e é recolhida de volta para dentro dela.
+
+| Personagem | Comando | Como é |
+|---|---|---|
+| Aranha-chip | `/spider aranha` | Desenho 2D: um chip DIP cujos pinos viram oito patas articuladas, com LEDs no lugar dos olhos. É a forma padrão e a mais leve. |
+| Aranha 3D | `/spider aranha3d` | Uma viúva-negra em 3D, desenhada pela placa de vídeo. Vira o corpo antes de mudar de direção, e às vezes vai embora pelo fundo da tela e volta andando, ou chega bem perto. |
+| Tarântula 3D | `/spider aranha3d-2` | Uma caranguejeira peluda de joelhos vermelhos, com os mesmos passeios da aranha 3D. |
+
+No modo `multi`, com uma aranha 3D escolhida, de vez em quando uma figura extra aparece como a outra aranha 3D.
+
+### Mascote do Claude
+
+O bichinho do logo do Claude Code: um bloco com dois olhos, bracinhos e quatro perninhas. Ao ver uma sessão começar, ele dispara uma **rajada de bits** que corre por um fio de bits até o painel e se espalha. Quando mostra o uso da conta, ele ergue o painel com os bracinhos, como quem levanta um peso.
+
+| Personagem | Comando | Como é |
+|---|---|---|
+| Mascote | `/spider mascote` | Pixel art 2D, um pouco transparente. De lado mostra o narizinho; de costas, o bumbum de desenho animado. |
+| Mascote 3D | `/spider mascote3d` | O mesmo bichinho em volume. De vez em quando tropeça e cai de cara, e se levanta. |
+
+### R2-D2
+
+`/spider r2d2`. O droide em 3D, com texturas de metal gastas. Ele rola balançando no modo de três pernas e volta a duas quando para. Também gira a cúpula olhando em volta e pisca as luzes da cúpula. O olho de radar leva a cor do estado.
+
+- **Sabre de luz**: no lugar do fio de seda, acende um sabre de luz semitransparente (dá para ler através dele) até o painel da sessão, com faíscas no ponto onde bate.
+- **Voz**: de vez em quando fala em bipes sintetizados, bem baixinhos para não atrapalhar. Fica mudo das 20h às 9h, quando está dormindo há tempo e quando a janela está escondida.
+- **Cenas de Star Wars**: no lugar da teia na tela inteira, passa uma de **24 cenas**, quase transparente, sorteada a cada vez, com posição, direção e distância também sorteadas:
+
+  | | | |
+  |---|---|---|
+  | Destróier Estelar (em vários trajetos) | Tropa de stormtroopers marchando | X-wing perseguido por dois caças TIE |
+  | Estrela da Morte surgindo no canto | AT-ATs caminhando ao longe | Salto para o hiperespaço |
+  | Millennium Falcon | Esquadrilha de caças TIE | Esquadrilha de X-wings |
+  | Duelo de sabres de luz | Capacete do Darth Vader | BB-8 rolando |
+  | Droide sonda | Campo de asteroides | Corrida na vala da Estrela da Morte |
+  | Letreiro de abertura (com textos de paródia) | Os dois sóis de Tatooine | Motos speeder |
+  | A-wing | Ônibus imperial decolando | Holograma azul |
+  | Explosão com o anel | Sandcrawler com jawas | Rajadas de tiros de blaster |
+
+  ![Algumas das cenas de Star Wars](docs/cenas.png)
+
+  <sub>Algumas das cenas, renderizadas sem a transparência. Na tela elas passam quase invisíveis, por cima do que você está lendo.</sub>
 
 ## Ambientes suportados
 
