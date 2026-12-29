@@ -152,6 +152,9 @@ $RUSH_SPEED = 11
 $GREET_TICKS = 24
 # Linhas no pé de cada painel (caixa de digitação e rodapé) onde a aranha não para.
 $INPUT_ROWS = 7
+# Só a caixa de digitação, o rodapé e a linha de status, em linhas; e o espaço da legenda sob a figura.
+$INPUT_BOX_ROWS = 5
+$CAPTION_ROOM_DIP = 24
 # Com o mouse em cima, a aranha (e a teia) somem até o mouse andar este tanto (em DIPs).
 $MOUSE_MOVE_DIP = 6.0
 # De tempos em tempos a aranha mostra quanto da janela de 5h e da semana você já usou.
@@ -457,6 +460,15 @@ $r2Art = New-Object System.Windows.Controls.Grid
 $r2Art.Width = $R2D2_SIZE
 $r2Art.Height = $R2D2_SIZE
 $r2Art.Visibility = 'Collapsed'
+# O terminal integrado do VS Code (overlay/vscode.cs): acha o painel do terminal dentro da janela do VS Code pela
+# acessibilidade do Windows. Sem ele, uma sessão no VS Code fica como uma sessão sem lugar na tela.
+$hasVsCode = $false
+try {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $refsVsCode = @([System.Windows.Automation.AutomationElement].Assembly.Location, [System.Windows.Automation.TreeScope].Assembly.Location, [System.Windows.Rect].Assembly.Location)
+  Add-Type -ReferencedAssemblies $refsVsCode -Path (Join-Path $PSScriptRoot 'vscode.cs')
+  $hasVsCode = $true
+} catch { Write-Log "vscode: $($_.Exception.Message)" }
 # A teia que cobre a tela toda de vez em quando (overlay/orbweb.cs); sem ela, não acontece.
 $hasBigWeb = $false
 try {
@@ -1597,8 +1609,33 @@ function Set-Paint {
 function Get-Area { [System.Windows.SystemParameters]::WorkArea }
 
 # Onde fica, na tela, o painel tmux de uma sessão: a janela do terminal dividida em células.
+# O terminal do VS Code de uma sessão, em pixels da tela, como foi visto há pouco; $null se não há (ou ainda não achou).
+function Get-VsCodeArea($report) {
+  if (-not $hasVsCode -or [string]$report.host -ne 'vscode') { return $null }
+  return [VsCodeTerminal]::Get([VsCodeTerminal]::FindWindow([string]$report.windowTitle))
+}
+
+# A última linha do painel onde o centro da figura pode ficar, longe da caixa de digitação e do rodapé.
+# No VS Code o painel do terminal é baixo e as linhas são pequenas: as linhas de folga não cobrem a figura e a legenda
+# que descem abaixo do centro dela, então a folga também conta a altura delas, em linhas.
+function Get-BottomRow($report, $grid, [double]$inset) {
+  $rows = [double]$INPUT_ROWS
+  if ([string]$report.host -eq 'vscode' -and $grid.CellHeight -gt 0) {
+    $art = switch ($S.form) { 'mascote3d' { $mascotArt3d.Height } { $_ -in @('aranha3d', 'aranha3d-2', 'r2d2') } { $art3d.Height } default { $ART_SIZE } }
+    $belowPx = ($art / 2 + $CAPTION_ROOM_DIP) / $S.toDip
+    $rows = [Math]::Max($rows, $INPUT_BOX_ROWS + [Math]::Ceiling($belowPx / $grid.CellHeight))
+  }
+  return [Math]::Max($inset, [double]$report.paneHeight - $rows)
+}
+
 function Get-PaneGrid($report) {
   if ($null -eq $report) { return $null }
+  # No VS Code, o painel do terminal: cada coluna é uma fatia da largura dele, e cada linha tem a altura que o xterm usa.
+  if ([string]$report.host -eq 'vscode') {
+    $vs = Get-VsCodeArea $report
+    if ($null -eq $vs -or -not $report.windowWidth) { return $null }
+    return @{ Left = $vs.Left; Top = $vs.Top; CellWidth = $vs.Width / [double]$report.windowWidth; CellHeight = $vs.LineHeight }
+  }
   # No herdr, a sessão já diz onde fica o texto do painel, em pixels da tela.
   if ($report.screen -and $report.paneWidth -and $report.paneHeight) {
     return @{
@@ -1663,7 +1700,7 @@ function Set-RandomTarget {
   $grid = Get-PaneGrid $visit
   if ($null -ne $grid) {
     $inset = 2.0
-    $bottomRow = [Math]::Max($inset, [double]$visit.paneHeight - $INPUT_ROWS)
+    $bottomRow = Get-BottomRow $visit $grid $inset
     if ($S.isRushing) {
       $firstCol = [Math]::Min($PROMPT_FIRST_COL, [double]$visit.paneWidth / 2)
       $lastCol = [Math]::Min($PROMPT_LAST_COL, [double]$visit.paneWidth - $inset)
@@ -1702,8 +1739,17 @@ function Get-TabSpot($report) {
   return @{ X = $x * $S.toDip; Y = $y * $S.toDip }
 }
 
-# Fora do tmux e do herdr, o painel é a janela do terminal inteira: as linhas saem do tamanho dela.
+# Fora do tmux e do herdr, o painel é a janela do terminal inteira (ou o painel do terminal no VS Code): as linhas
+# saem do tamanho dela.
 function Complete-Report($report) {
+  if ([string]$report.host -eq 'vscode') {
+    $vs = Get-VsCodeArea $report
+    if ($null -eq $vs) { return }
+    $rows = [Math]::Max(4, [Math]::Floor($vs.Height / $vs.LineHeight))
+    $report | Add-Member -Force -NotePropertyName windowHeight -NotePropertyValue $rows
+    $report | Add-Member -Force -NotePropertyName paneHeight -NotePropertyValue $rows
+    return
+  }
   if ([string]$report.host -ne 'wsl' -or -not $report.windowWidth -or $report.windowHeight) { return }
   $windows = @([SpiderNative]::TerminalWindows())
   if ($windows.Count -eq 0) { return }
@@ -1725,7 +1771,7 @@ function Get-WaitSpot($report) {
   if ($null -eq $grid) { return $fallback }
   $px = $grid.Left + ([double]$report.paneLeft + [Math]::Min(($PROMPT_FIRST_COL + $PROMPT_LAST_COL) / 2, [double]$report.paneWidth / 2)) * $grid.CellWidth
   # Algumas linhas acima da caixa de digitação (e do rodapé), para não cobrir o que você escreve.
-  $row = [Math]::Max(1.0, [double]$report.paneHeight - $INPUT_ROWS)
+  $row = Get-BottomRow $report $grid 1.0
   $py = $grid.Top + ([double]$report.paneTop + $row) * $grid.CellHeight
   return @{ X = $px * $S.toDip; Y = $py * $S.toDip }
 }

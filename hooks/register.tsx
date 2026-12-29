@@ -11,6 +11,7 @@ import {
   edgesBetween,
   endsWithQuestion,
   entering,
+  hostOf,
   isLive,
   moodOf,
   stepFrame,
@@ -101,6 +102,8 @@ type Context = {
   herdrPane: string | undefined
   // The herdr terminal this session runs in, and the app's folder.
   terminal: string | undefined
+  // The terminal program, as the shell sees it (`vscode` in VS Code's integrated terminal).
+  termProgram: string | undefined
   appHome: string
   folder: string
   tmux: Tmux | undefined
@@ -158,6 +161,7 @@ const newContext = (): Context => ({
   pane: undefined,
   herdrPane: undefined,
   terminal: undefined,
+  termProgram: undefined,
   appHome: '',
   folder: 'claude',
   tmux: undefined,
@@ -372,8 +376,12 @@ async function publish($: EngineInterface, ctx: Context, now: number): Promise<v
   // The herdr TUI lays its panes out in a terminal window, as tmux does: one shape for both.
   const grid: Tmux | undefined = ctx.tmux ?? ctx.tui
   const herdr = grid === undefined ? ctx.herdr : undefined
-  const host: SpiderHost =
-    ctx.tmux !== undefined ? 'tmux' : ctx.tui !== undefined ? 'herdr-tui' : herdr !== undefined ? 'herdr' : 'wsl'
+  const host: SpiderHost = hostOf({
+    isTmux: ctx.tmux !== undefined,
+    isHerdrTui: ctx.tui !== undefined,
+    isHerdr: herdr !== undefined,
+    termProgram: ctx.termProgram,
+  })
   const where = grid?.where ?? herdr?.where
   ctx.selfReport = {
     id: ctx.selfId,
@@ -385,17 +393,18 @@ async function publish($: EngineInterface, ctx: Context, now: number): Promise<v
     waiting: ctx.asks.size,
     done: ctx.completedAgents + (mood === 'done' ? 1 : 0),
     failed: ctx.failedAgents,
-    // Out of tmux and herdr, the pane is the whole terminal window: the overlay works out its rows.
+    // Out of tmux and herdr, the pane is the whole terminal (a window, or VS Code's terminal panel): the overlay works out its rows.
     paneLeft: grid?.paneLeft ?? 0,
     paneTop: grid?.paneTop ?? 0,
     paneWidth: grid?.paneWidth ?? herdr?.cols ?? ctx.columns,
     paneHeight: grid?.paneHeight ?? herdr?.rows,
-    windowWidth: grid?.windowWidth ?? (host === 'wsl' ? ctx.columns : undefined),
+    windowWidth: grid?.windowWidth ?? (host === 'wsl' || host === 'vscode' ? ctx.columns : undefined),
     windowHeight: grid?.windowHeight,
     isVisible: grid?.isVisible ?? herdr?.isVisible ?? true,
     host,
     screen: herdr?.screen,
     tabSpot: herdr?.tabSpot,
+    windowTitle: host === 'vscode' ? ctx.folder : undefined,
     tabCell: ctx.tui?.tabCell,
     changedAt: ctx.changedAt,
     heartbeatAt: now,
@@ -551,6 +560,7 @@ async function boot($: EngineInterface, ctx: Context): Promise<void> {
   ctx.pane = await $.env.get('TMUX_PANE')
   ctx.herdrPane = await $.env.get('HERDR_PANE_ID')
   ctx.terminal = await $.env.get('HC_TERMINAL_ID')
+  ctx.termProgram = await $.env.get('TERM_PROGRAM')
   ctx.appHome = (await $.env.get('HERDR_APP_HOME')) ?? `${home}/.config/herdr-app`
   ctx.folder = (await $.session.cwd()).split('/').filter(Boolean).pop() ?? 'claude'
   const dir = `${home}/.claude/spider`

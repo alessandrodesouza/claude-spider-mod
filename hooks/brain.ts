@@ -1,4 +1,4 @@
-import type { SessionReport, SpiderMood, SpiderPose } from '../types'
+import type { SessionReport, SpiderHost, SpiderMood, SpiderPose } from '../types'
 import { EYES, SPRITE_WIDTH } from './sprite'
 
 export const STALE_REPORT_MS = 6_000
@@ -17,6 +17,16 @@ export type LocalFacts = {
   backgroundTasks: number
   failedUntil: number
   lastActivityAt: number
+}
+
+/** What the session runs in, from what it found out about its terminal: a multiplexer first, then the app around it. */
+export const hostOf = (args: { isTmux: boolean; isHerdrTui: boolean; isHerdr: boolean; termProgram: string | undefined }): SpiderHost => {
+  if (args.isTmux) return 'tmux'
+  if (args.isHerdrTui) return 'herdr-tui'
+  if (args.isHerdr) return 'herdr'
+  // VS Code's integrated terminal says so in TERM_PROGRAM; there the session sits in the terminal panel of a VS Code window.
+  if (args.termProgram === 'vscode') return 'vscode'
+  return 'wsl'
 }
 
 export const moodOf = (facts: LocalFacts, now: number): SpiderMood => {

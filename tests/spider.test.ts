@@ -2,7 +2,7 @@ import type { RenderElement } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 
 import type { Scene, SessionReport } from '../types'
-import { captionFor, claimant, decide, edgesBetween, endsWithQuestion, entering, moodOf, stepFrame } from '../hooks/brain'
+import { captionFor, claimant, decide, edgesBetween, endsWithQuestion, entering, hostOf, moodOf, stepFrame } from '../hooks/brain'
 import type { Motion } from '../hooks/brain'
 import { SPRITE_WIDTH, composeRow, walkLimit } from '../hooks/sprite'
 
@@ -302,4 +302,26 @@ test('the band leaves the host band untouched while the spider has nothing to sh
     expect(await ui.find({ type: 'Text', text: /╢/ })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+describe('where the session runs', () => {
+  const none = { isTmux: false, isHerdrTui: false, isHerdr: false, termProgram: undefined }
+
+  test('a plain terminal window is wsl', () => {
+    expect(hostOf(none)).toBe('wsl')
+  })
+
+  test("VS Code's integrated terminal is vscode", () => {
+    expect(hostOf({ ...none, termProgram: 'vscode' })).toBe('vscode')
+  })
+
+  test('a multiplexer wins over the app around it', () => {
+    expect(hostOf({ ...none, isTmux: true, termProgram: 'vscode' })).toBe('tmux')
+    expect(hostOf({ ...none, isHerdrTui: true, termProgram: 'vscode' })).toBe('herdr-tui')
+    expect(hostOf({ ...none, isHerdr: true, termProgram: 'vscode' })).toBe('herdr')
+  })
+
+  test('another terminal program is still a plain window', () => {
+    expect(hostOf({ ...none, termProgram: 'WezTerm' })).toBe('wsl')
+  })
 })

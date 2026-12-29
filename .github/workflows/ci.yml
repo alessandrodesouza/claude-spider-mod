@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mod:
+    name: Mod (testes e validação)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # A versão do Claude Code em que o mod foi escrito e testado. Ao subir de versão, suba aqui também.
+      - name: Instalar o Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
+
+      - name: Validar o mod
+        run: claude plugin validate .
+
+      - name: Rodar os testes
+        run: claude plugin test .
+
+  overlay:
+    name: Overlay do Windows (sintaxe e compilação)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # O overlay roda no Windows PowerShell 5.1 (powershell.exe), não no pwsh: a checagem usa o mesmo.
+      - name: Checar o overlay
+        shell: powershell
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/overlay-check.ps1
